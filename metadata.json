@@ -1,0 +1,6 @@
+{
+  "name": "Son Sales Pro",
+  "description": "Ứng dụng ghi nhận đơn hàng Sell-Out, theo dõi mở mới New POC, DIS_Key, thùng tự nhiên và quy đổi STR 0.76 cho đội ngũ Sơn Hào Hoa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
