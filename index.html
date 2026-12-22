@@ -324,8 +324,24 @@ function parse(rows,name){const today=new Date(),bad=[],mc=Object.keys(rows[0]||
  R.Q={bad,fut,n:R.length};applySK();$('drop').hidden=true;$('app').hidden=false;
  $('sub').textContent=name+' · '+R.length+' dòng · Sales Sup: '+(rows[0]['Tên M2']||'');init()}
 const nat=(r,k)=>r.sku[k]*(+ST.fac[k]||0),tot=r=>SK.reduce((a,s)=>a+nat(r,s[0]),0),natD=(r,k)=>r.sku[k]*(+ST.dfac[k]||0),totD=r=>SK.reduce((a,s)=>a+natD(r,s[0]),0);
-function disN(rs,f){const m={},n={};rs.forEach(r=>{const v=f(r);if(r.ma)m[r.ma]=(m[r.ma]||0)+v;else if(r.np){const k=r.np+'|'+r.npa;n[k]=(n[k]||0)+v}});
- return Object.values(m).filter(v=>v>=ST.thr-1e-9).length+Object.values(n).filter(v=>v>0).length}
+function disN(rs, f) {
+  const m = {}, n = {};
+  const norm = s => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+  rs.forEach(r => {
+    const v = f(r);
+    const ma = norm(r.ma);
+    if (ma) {
+      m[ma] = (m[ma] || 0) + v;
+    } else if (r.np) {
+      // Chuẩn hóa tên và địa chỉ New POC để tránh đếm trùng do hoa/thường hoặc dấu cách
+      const k = norm(r.np) + '|' + norm(r.npa);
+      n[k] = (n[k] || 0) + v;
+    }
+  });
+  // Áp dụng đồng nhất ngưỡng ST.thr cho cả Mã KH lẫn New POC
+  return Object.values(m).filter(v => v >= ST.thr - 1e-9).length
+       + Object.values(n).filter(v => v >= ST.thr - 1e-9).length;
+}
 function met(rs){const np=new Set();rs.forEach(r=>{if(r.np)np.add(r.np+'|'+r.npa)});return{vol:rs.reduce((a,r)=>a+tot(r),0),dis:disN(rs,totD),np:np.size,ns:rs.reduce((a,r)=>a+r.mm,0)}}
 const grp=(rs,f)=>{const o={};rs.forEach(r=>{(o[f(r)]=o[f(r)]||[]).push(r)});return o};
 const dl=(a,b)=>{if(!b)return '';const p=(a-b)/b*100;return '<span class="'+(p>=0?'up':'dn')+'">'+(p>=0?'▲ ':'▼ ')+Math.abs(Math.round(p))+'%</span>'};
