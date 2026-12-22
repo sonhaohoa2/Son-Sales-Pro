@@ -954,7 +954,14 @@ let RES={txCount:0,custCount:0,totalVol:0,ranks:{orders:{},customers:{},vol:{}},
 
 const parseYMD=s=>{if(!s)return null;const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);return m?new Date(+m[1],+m[2]-1,+m[3]):null};
 const cloneState=src=>({from:src.from||'',to:src.to||'',nv:new Set(src.nv),sku:new Set(src.sku),cls:new Set(src.cls),lhkd:new Set(src.lhkd)});
-const custKey=r=>r.ma?'M:'+r.ma:'N:'+String(r.kh||r.np||r.stt||'');
+const normKey = s => String(s || '').trim().toUpperCase().replace(/\s+/g, ' ');
+const custKey = r => {
+  const ma = normKey(r.ma);
+  if (ma) return 'M:' + ma;
+  const np = normKey(r.np || r.kh);
+  if (np) return 'N:' + np + '|' + normKey(r.npa);
+  return 'STT:' + String(r.stt || '');
+};
 const clsOrder=['GOLD TT','BASE TT','SEMI','NEW','KHÁCH LẺ'];
 const clsSort=(a,b)=>{const ia=clsOrder.indexOf(String(a).trim().toUpperCase()),ib=clsOrder.indexOf(String(b).trim().toUpperCase());return (ia<0?99:ia)-(ib<0?99:ib)||String(a).localeCompare(String(b),'vi')};
 
