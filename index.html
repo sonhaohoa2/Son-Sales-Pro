@@ -998,6 +998,16 @@ function refMonth(){
 function computeFiltered(st){
   const fromD=parseYMD(st.from),toD_=parseYMD(st.to);
   const activeSkus=st.sku.size?SKALL.filter(s=>st.sku.has(s[0])):SKALL.slice();
+  const normKey=s=>String(s||'').trim().toUpperCase().replace(/\s+/g,' ');
+  const disKeyOf=r=>{
+    const ma=normKey(r.ma);
+    if(ma)return 'M:'+ma;
+    const np=normKey(r.np);
+    if(np)return 'N:'+np+'|'+normKey(r.npa);
+    return '';
+  };
+  const totDisRow=r=>SK.reduce((a,s)=>a+(r.sku[s[0]]||0)*(+ST.dfac[s[0]]||0),0);
+
   const txRows=R.filter(r=>{
     if(!incSon&&NOKPI.includes(r.nv))return false;
     if(fromD&&r.d<fromD)return false;
@@ -1008,10 +1018,13 @@ function computeFiltered(st){
     if(!activeSkus.some(s=>r.sku[s[0]]>0))return false;
     return true;
   });
-  const detail=[],custMap=new Map(),nvMap=new Map();
+
+  const detail=[],custMap=new Map(),nvMap=new Map(),disVolMap=new Map();
   let totalVol=0;
+
   txRows.forEach(r=>{
-    const ck=custKey(r);
+    const dk=disKeyOf(r);
+    const ck=dk||('RAW:'+String(r.stt||''));
     let c=custMap.get(ck);
     if(!c){
       c={key:ck,ma:r.ma||'',kh:String(r.kh||r.np||''),txCount:0,vol:0,skus:{},lastTs:0,lastDate:null};
@@ -1024,14 +1037,20 @@ function computeFiltered(st){
       c.lastDate=r.d;
       if(r.kh||r.np)c.kh=String(r.kh||r.np);
     }
+
     const nvName=r.nv||'(Chưa rõ NV)';
     let ns=nvMap.get(nvName);
     if(!ns){
-      ns={nv:nvName,orders:0,custSet:new Set(),vol:0};
+      ns={nv:nvName,orders:0,custSet:new Set(),disVolMap:new Map(),vol:0};
       nvMap.set(nvName,ns);
     }
     ns.orders+=1;
-    ns.custSet.add(ck);
+
+    if(dk){
+      const dv=totDisRow(r);
+      disVolMap.set(dk,(disVolMap.get(dk)||0)+dv);
+      ns.disVolMap.set(dk,(ns.disVolMap.get(dk)||0)+dv);
+    }
 
     activeSkus.forEach(s=>{
       const q=r.sku[s[0]]||0;
@@ -1057,8 +1076,18 @@ function computeFiltered(st){
       }
     });
   });
+
+  const thrCut=ST.thr-1e-9;
+  const custCount=[...disVolMap.values()].filter(v=>v>=thrCut).length;
+
   const isNoKpiNv=n=>!n||n==='(Chưa rõ NV)'||NOKPI.includes(String(n).trim().toUpperCase());
-  const nvStats=[...nvMap.values()].filter(x=>!isNoKpiNv(x.nv)).map(x=>({nv:x.nv,orders:x.orders,customers:x.custSet.size,vol:x.vol}));
+  const nvStats=[...nvMap.values()].filter(x=>!isNoKpiNv(x.nv)).map(x=>({
+    nv:x.nv,
+    orders:x.orders,
+    customers:[...x.disVolMap.values()].filter(v=>v>=thrCut).length,
+    vol:x.vol
+  }));
+
   const pickRank=key=>{
     if(!nvStats.length)return{best:null,worst:null};
     const pos=nvStats.filter(x=>x[key]>0);
@@ -1066,15 +1095,17 @@ function computeFiltered(st){
     const sorted=[...pool].sort((a,b)=>(b[key]-a[key])||srSort(a.nv,b.nv));
     return{best:sorted[0],worst:sorted.length>1?sorted[sorted.length-1]:null};
   };
+
   const cust=[...custMap.values()].map(c=>{
     const skuText=SKALL.filter(s=>c.skus[s[0]]>0).map(s=>s[1]+' × '+fm(c.skus[s[0]])).join(', ');
     const lastStr=c.lastDate?c.lastDate.toLocaleDateString('vi-VN'):'';
     return {...c,skuText,lastStr,_q:nz(c.ma+' '+c.kh+' '+skuText+' '+lastStr)};
   });
   detail.forEach(x=>{x._q=nz(x.dStr+' '+x.ma+' '+x.kh+' '+x.nv+' '+x.cls+' '+x.lhkd+' '+x.skuLabel+' '+x.skuKey)});
+
   return {
     txCount:txRows.length,
-    custCount:custMap.size,
+    custCount,
     totalVol,
     ranks:{orders:pickRank('orders'),customers:pickRank('customers'),vol:pickRank('vol')},
     detail,
